@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Neo-12C Financial Calculator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Chart.js for visuals -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root {
+      --body-bg: radial-gradient(circle at top, #111827 0%, #020617 45%, #000 100%);
+      --hp-gold: #d4a14a;
+      --hp-brown: #3a2f28;
+      --hp-cream: #f3f0e7;
+      --hp-black: #151515;
+      --accent: #4fd1c5;
+      --accent-soft: rgba(79, 209, 197, 0.2);
+      --text-main: #f9fafb;
+      --text-muted: #9ca3af;
+      --border-soft: rgba(148, 163, 184, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        sans-serif;
+      background: var(--body-bg);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .app-shell {
+      max-width: 1200px;
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr);
+      gap: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* HP-12C body */
+    .calc-shell {
+      background: linear-gradient(145deg, #050505, #181818);
+      border-radius: 26px;
+      padding: 18px 18px 20px;
+      border: 1px solid #222;
+      box-shadow:
+        0 20px 60px rgba(0, 0, 0, 0.75),
+        0 0 0 1px rgba(255, 255, 255, 0.03);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .calc-shell::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top left, rgba(255, 255, 255, 0.07), transparent 60%);
+      pointer-events: none;
+    }
+
+    .calc-header-strip {
+      background: linear-gradient(90deg, var(--hp-gold), #f2d28c, var(--hp-gold));
+      border-radius: 14px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .calc-title {
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: #1f2933;
+      font-weight: 600;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .calc-title span.sub {
+      font-size: 0.7rem;
+      opacity: 0.75;
+    }
+
+    .badge-ai {
+      font-size: 0.7rem;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      background: rgba(0, 0, 0, 0.1);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #16a34a;
+      box-shadow: 0 0 8px rgba(22, 163, 74, 0.7);
+    }
+
+    /* Screen */
+    .screen {
+      background: radial-gradient(circle at top, #374151, #020617);
+      border-radius: 12px;
+      padding: 10px 12px;
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      margin-bottom: 12px;
+      min-height: 68px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+      font-family: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      color: #e5e7eb;
+    }
+
+    .screen-main {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 1.05rem;
+    }
+
+    .screen-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .screen-value {
+      font-size: 1.1rem;
+    }
+
+    .screen-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Mode tabs */
+    .mode-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mode-tab {
+      flex: 1;
+      min-width: 80px;
+      font-size: 0.76rem;
+      padding: 6px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      background: radial-gradient(circle at top, #111827, #020617);
+      color: var(--text-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease-out;
+    }
+
+    .mode-tab span.icon {
+      font-size: 0.9rem;
+    }
+
+    .mode-tab.active {
+      color: var(--accent);
+      border-color: var(--accent);
+      box-shadow: 0 0 12px var(--accent-soft);
+      background: radial-gradient(circle at top, rgba(79, 209, 197, 0.16), #020617);
+    }
+
+    /* HP style keys (mostly for vibe, a few mapped to actions) */
+    .keypad {
+      margin-top: 12px;
+      background: radial-gradient(circle at top, #111827, #020617);
+      border-radius: 16px;
+      padding: 10px 8px;
+      border: 1px solid rgba(55, 65, 81, 0.8);
+    }
+
+    .keypad-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .key {
+      background: var(--hp-brown);
+      border-radius: 8px;
+      border: 1px solid #1b1510;
+      padding: 6px 4px;
+      font-size: 0.7rem;
+      text-align: center;
+      color: var(--hp-cream);
+      box-shadow:
+        0 2px 0 #000,
+        0 0 0 1px rgba(0, 0, 0, 0.4);
+      cursor: default;
+      user-select: none;
+    }
+
+    .key.fn {
+      background: #1f2933;
+      color: #e5e7eb;
+    }
+
+    .key.pv, .key.fv, .key.pmt, .key.npv, .key.irr {
+      background: #111827;
+      color: var(--hp-gold);
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .key.pv:active,
+    .key.fv:active,
+    .key.pmt:active,
+    .key.npv:active,
+    .key.irr:active {
+      transform: translateY(1px);
+      box-shadow:
+        0 1px 0 #000,
+        0 0 0 1px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Input panel */
+    .panel {
+      margin-top: 12px;
+      background: radial-gradient(circle at top left, rgba(15, 23, 42, 0.98), #020617);
+      border-radius: 18px;
+      padding: 12px 12px 14px;
+      border: 1px solid var(--border-soft);
+    }
+
+    .panel-header {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .panel-header span.mode-label {
+      color: var(--accent);
+    }
+
+    .field-grid {
+      display: grid;
+      gap: 8px;
+    }
+
+    .field {
+      display: grid;
+      grid-template-columns: 0.6fr 1.4fr;
+      gap: 10px;
+      align-items: center;
+      font-size: 0.8rem;
+    }
+
+    .field label {
+      color: var(--text-muted);
+    }
+
+    .field-main {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-main-top {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .field-main-top input[type="number"] {
+      flex: 0 0 110px;
+      max-width: 130px;
+      border-radius: 6px;
+      border: 1px solid rgba(55, 65, 81, 0.9);
+      background: #020617;
+      padding: 4px 6px;
+      color: var(--text-main);
+      font-size: 0.8rem;
+    }
+
+    .field-main-top span.unit {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .field-main input[type="range"] {
+      width: 100%;
+    }
+
+    .panel-footer {
+      margin-top: 10px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .panel-footer strong {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Right side: charts and NPV / IRR */
+    .right-shell {
+      background: radial-gradient(circle at top, #0b1120, #020617);
+      border-radius: 24px;
+      padding: 16px 16px 18px;
+      border: 1px solid rgba(31, 41, 55, 0.9);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .right-shell::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top right, rgba(79, 209, 197, 0.17), transparent 55%);
+      pointer-events: none;
+    }
+
+    .right-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .right-title {
+      font-size: 0.95rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .right-title strong {
+      color: var(--accent);
+    }
+
+    .right-tagline {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .chart-card {
+      background: rgba(15, 23, 42, 0.95);
+      border-radius: 16px;
+      border: 1px solid rgba(55, 65, 81, 0.9);
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+
+    .chart-header {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chart-header span.highlight {
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .chart-container {
+      position: relative;
+      height: 220px;
+      width: 100%;
+    }
+
+    .npv-card {
+      background: rgba(15, 23, 42, 0.92);
+      border-radius: 16px;
+      border: 1px solid rgba(55, 65, 81, 0.9);
+      padding: 10px;
+      font-size: 0.8rem;
+    }
+
+    .npv-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 900px) {
+      .npv-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .npv-card h3 {
+      font-size: 0.85rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .npv-card textarea {
+      width: 100%;
+      min-height: 70px;
+      border-radius: 8px;
+      border: 1px solid rgba(55, 65, 81, 0.9);
+      background: #020617;
+      color: var(--text-main);
+      padding: 6px 7px;
+      font-size: 0.8rem;
+      font-family: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    .npv-field {
+      margin-top: 4px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .npv-field input[type="number"] {
+      width: 110px;
+      border-radius: 6px;
+      border: 1px solid rgba(55, 65, 81, 0.9);
+      background: #020617;
+      padding: 4px 6px;
+      color: var(--text-main);
+      font-size: 0.8rem;
+    }
+
+    .npv-results {
+      margin-top: 4px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .npv-results strong {
+      color: var(--accent);
+    }
+
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- LEFT: Neo-12C calculator body -->
+    <div class="calc-shell">
+      <div class="calc-header-strip">
+        <div class="calc-title">
+          NEO-12C
+          <span class="sub">Financial Engine</span>
+        </div>
+        <div class="badge-ai">
+          <span class="badge-dot"></span>
+          <span>LLM assisted</span>
+        </div>
+      </div>
+
+      <!-- Screen -->
+      <div class="screen">
+        <div class="screen-main">
+          <div class="screen-label">Result</div>
+          <div class="screen-value" id="screenValue">$0.00</div>
+        </div>
+        <div class="screen-sub">
+          <span id="screenSubLeft">Mode: Loan Payment</span>
+          <span id="screenSubRight">PV 0 · r 0% · n 0</span>
+        </div>
+      </div>
+
+      <!-- Mode tabs -->
+      <div class="mode-tabs">
+        <button class="mode-tab active" data-mode="loan">
+          <span class="icon">📊</span>
+          Loan (PMT)
+        </button>
+        <button class="mode-tab" data-mode="fv">
+          <span class="icon">📈</span>
+          Future Value
+        </button>
+        <button class="mode-tab" data-mode="npv">
+          <span class="icon">🧮</span>
+          NPV / IRR
+        </button>
+      </div>
+
+      <!-- HP style keypad (visual + quick mode shortcuts) -->
+      <div class="keypad">
+        <div class="keypad-row">
+          <div class="key fn">f</div>
+          <div class="key fn">g</div>
+          <div class="key">STO</div>
+          <div class="key">RCL</div>
+          <div class="key">CLX</div>
+        </div>
+        <div class="keypad-row">
+          <div class="key pv" data-mode-jump="loan">PV</div>
+          <div class="key fv" data-mode-jump="fv">FV</div>
+          <div class="key pmt" data-mode-jump="loan">PMT</div>
+          <div class="key npv" data-mode-jump="npv">NPV</div>
+          <div class="key irr" data-mode-jump="npv">IRR</div>
+        </div>
+        <div class="keypad-row">
+          <div class="key">7</div>
+          <div class="key">8</div>
+          <div class="key">9</div>
+          <div class="key">÷</div>
+          <div class="key">n</div>
+        </div>
+        <div class="keypad-row">
+          <div class="key">4</div>
+          <div class="key">5</div>
+          <div class="key">6</div>
+          <div class="key">×</div>
+          <div class="key">i</div>
+        </div>
+        <div class="keypad-row">
+          <div class="key">1</div>
+          <div class="key">2</div>
+          <div class="key">3</div>
+          <div class="key">−</div>
+          <div class="key">CHS</div>
+        </div>
+        <div class="keypad-row">
+          <div class="key">0</div>
+          <div class="key">.</div>
+          <div class="key">ENTER</div>
+          <div class="key">+</div>
+          <div class="key">R/S</div>
+        </div>
+      </div>
+
+      <!-- Input panel -->
+      <div class="panel">
+        <div class="panel-header">
+          <span>Parameters</span>
+          <span class="mode-label" id="panelModeLabel">Loan Payment</span>
+        </div>
+
+        <div class="field-grid" id="fieldGrid">
+          <!-- Filled dynamically according to mode -->
+        </div>
+
+        <div class="panel-footer">
+          <span>
+            <strong>Tip:</strong> Drag sliders to see the curve breathe.
+          </span>
+          <span id="panelSummary">Principal 0 · Term 0 yrs</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: visuals and NPV / IRR detail -->
+    <div class="right-shell">
+      <div class="right-header">
+        <div class="right-title">
+          <strong>Visual Engine</strong> · Amortization & Cashflows
+        </div>
+        <div class="right-tagline">
+          From single PV to scenario-aware curves.
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <span>Loan / FV Curve</span>
+          <span class="highlight" id="chartHighlight">Balance vs time</span>
+        </div>
+        <div class="chart-container">
+          <canvas id="mainChart"></canvas>
+        </div>
+      </div>
+
+      <div class="npv-card">
+        <h3>Cashflow Console · NPV / IRR</h3>
+        <div class="npv-grid">
+          <div>
+            <div style="margin-bottom:4px;">
+              Enter cashflows by period, separated by commas
+              <span style="color:var(--text-muted);">(t₀, t₁, t₂...)</span>
+            </div>
+            <textarea id="cashflowInput">-6000, 162.46, 162.46, 162.46, 162.46, 162.46, 162.46</textarea>
+          </div>
+          <div>
+            <div>Discount rate per period</div>
+            <div class="npv-field">
+              <input type="number" id="npvRateInput" value="0.01" step="0.001" />
+              <span style="color:var(--text-muted);">= 1.0% per period</span>
+            </div>
+            <button
+              id="npvButton"
+              style="
+                margin-top:6px;
+                padding:5px 9px;
+                border-radius:999px;
+                border:1px solid var(--accent);
+                background:rgba(15,23,42,0.9);
+                color:var(--accent);
+                font-size:0.78rem;
+                cursor:pointer;
+              "
+            >
+              Compute NPV & IRR
+            </button>
+            <div class="npv-results" id="npvResults">
+              NPV: <strong>n/a</strong> · IRR: <strong>n/a</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // State
+    const state = {
+      mode: "loan", // "loan" | "fv" | "npv"
+      loan: {
+        principal: 6000,
+        rate: 13.5,
+        years: 4
+      },
+      fv: {
+        present: 10000,
+        rate: 7,
+        years: 10,
+        contrib: 200
+      }
+    };
+
+    // Elements
+    const screenValueEl = document.getElementById("screenValue");
+    const screenSubLeftEl = document.getElementById("screenSubLeft");
+    const screenSubRightEl = document.getElementById("screenSubRight");
+    const panelModeLabelEl = document.getElementById("panelModeLabel");
+    const panelSummaryEl = document.getElementById("panelSummary");
+    const fieldGridEl = document.getElementById("fieldGrid");
+    const chartHighlightEl = document.getElementById("chartHighlight");
+    const modeTabs = Array.from(document.querySelectorAll(".mode-tab"));
+    const keypadModeKeys = Array.from(document.querySelectorAll(".key[data-mode-jump]"));
+
+    // Chart
+    let mainChart;
+
+    function initChart() {
+      const ctx = document.getElementById("mainChart").getContext("2d");
+      mainChart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: [],
+          datasets: [
+            {
+              label: "Balance",
+              data: [],
+              borderWidth: 2,
+              tension: 0.2
+            },
+            {
+              label: "Cumulative Interest",
+              data: [],
+              borderWidth: 1.5,
+              borderDash: [4, 4],
+              tension: 0.2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: {
+                color: "#e5e7eb",
+                font: { size: 10 }
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: "#9ca3af", font: { size: 9 } },
+              grid: { color: "rgba(55,65,81,0.4)" }
+            },
+            y: {
+              ticks: { color: "#9ca3af", font: { size: 9 } },
+              grid: { color: "rgba(55,65,81,0.35)" }
+            }
+          }
+        }
+      });
+    }
+
+    // Financial helpers
+    function calcPMT(ratePerPeriod, nPeriods, pv, fv = 0) {
+      if (ratePerPeriod === 0) {
+        return (pv + fv) / nPeriods;
+      }
+      const r = ratePerPeriod;
+      const pow = Math.pow(1 + r, nPeriods);
+      const pmt = (r * (pv * pow + fv)) / (pow - 1);
+      return pmt;
+    }
+
+    function calcFV(ratePerPeriod, nPeriods, pv, pmt = 0) {
+      const r = ratePerPeriod;
+      const pow = Math.pow(1 + r, nPeriods);
+      if (r === 0) {
+        return pv + pmt * nPeriods;
+      }
+      return pv * pow + pmt * ((pow - 1) / r);
+    }
+
+    function buildLoanSchedule(principal, apr, years, payment) {
+      const r = apr / 100 / 12;
+      const n = Math.round(years * 12);
+      let balance = principal;
+      let cumInterest = 0;
+      const labels = [];
+      const balances = [];
+      const cumInterests = [];
+
+      for (let i = 1; i <= n; i++) {
+        const interest = balance * r;
+        const principalPaid = payment - interest;
+        balance = balance - principalPaid;
+        if (balance < 0) balance = 0;
+        cumInterest += interest;
+
+        if (i % 12 === 0 || i === n) {
+          const year = i / 12;
+          labels.push("Year " + year.toFixed(0));
+          balances.push(balance);
+          cumInterests.push(cumInterest);
+        }
+      }
+
+      return { labels, balances, cumInterests };
+    }
+
+    // NPV and IRR
+    function parseCashflows(text) {
+      return text
+        .split(",")
+        .map(s => s.trim())
+        .filter(s => s.length > 0)
+        .map(Number)
+        .filter(v => !Number.isNaN(v));
+    }
+
+    function calcNPV(rate, cashflows) {
+      let npv = 0;
+      for (let t = 0; t < cashflows.length; t++) {
+        npv += cashflows[t] / Math.pow(1 + rate, t);
+      }
+      return npv;
+    }
+
+    function calcIRR(cashflows) {
+      // Simple bisection method
+      let low = -0.999;
+      let high = 5;
+      let npvLow = calcNPV(low, cashflows);
+      let npvHigh = calcNPV(high, cashflows);
+
+      if (npvLow * npvHigh > 0) {
+        return NaN;
+      }
+
+      for (let i = 0; i < 100; i++) {
+        const mid = (low + high) / 2;
+        const npvMid = calcNPV(mid, cashflows);
+        if (Math.abs(npvMid) < 1e-6) {
+          return mid;
+        }
+        if (npvLow * npvMid < 0) {
+          high = mid;
+          npvHigh = npvMid;
+        } else {
+          low = mid;
+          npvLow = npvMid;
+        }
+      }
+      return (low + high) / 2;
+    }
+
+    // UI builders
+    function renderFields() {
+      const mode = state.mode;
+      fieldGridEl.innerHTML = "";
+
+      if (mode === "loan") {
+        panelModeLabelEl.textContent = "Loan Payment";
+        const { principal, rate, years } = state.loan;
+        panelSummaryEl.textContent = `Principal ${principal.toLocaleString("en-US", { style: "currency", currency: "USD" })} · Term ${years.toFixed(1)} yrs`;
+
+        fieldGridEl.innerHTML = `
+          <div class="field">
+            <label>Loan amount (PV)</label>
+            <div class="field-main">
+              <div class="field-main-top">
+                <input type="number" id="loanPrincipalInput" value="${principal}" step="100" min="0" />
+                <span class="unit">USD</span>
+              </div>
+              <input type="range" id="loanPrincipalSlider" min="1000" max="100000" step="500" value="${principal}">
+            </div>
+          </div>
+          <div class="field">
+            <label>Annual rate</label>
+            <div class="field-main">
+              <div class="field-main-top">
+                <input type="number" id="loanRateInput" value="${rate}" step="0.1" min="0" />
+                <span class="unit">% APR</span>
+              </div>
+              <input type="range" id="loanRateSlider" min="0" max="25" step="0.1" value="${rate}">
+            </div>
+          </div>
+          <div class="field">
+            <label>Term</label>
+            <div class="field-main">
+              <div class="field-main-top">
+                <input type="number" id="loanYearsInput" value="${years}" step="0.5" min="0.5" />
+                <span class="unit">years</span>
+              </div>
+              <input type="range" id="loanYearsSlider" min="1" max="30" step="0.5" value="${years}">
+            </div>
+          </div>
+        `;
+      } else if (mode === "fv") {
+        panelModeLabelEl.textContent = "Future Value";
+        const { present, rate, years, contrib } = state.fv;
+        panelSummaryEl.textContent = `Start ${present.toLocaleString("en-US", { style: "currency", currency: "USD" })} · ${years.toFixed(1)} yrs`;
+
+        fieldGridEl.innerHTML = `
+          <div class="field">
+            <label>Present value</label>
+            <div class="field-main">
+              <div class="field-main-top">
+                <input type="number" id="fvPresentInput" value="${present}" step="100" min="0" />
+                <span class="unit">USD</span>
+              </div>
+              <input type="range" id="fvPresentSlider" min="0" max="200000" step="1000" value="${present}">
+            </div>
+          </div>
+          <div class="field">
+            <label>Annual rate</label>
+            <div class="field-main">
+              <div class="field-main-top">
+                <input type="number" id="fvRateInput" value="${rate}" step="0.1" min="0" />
+                <span class="unit">% annual</span>
+              </div>
+              <input type="range" id="fvRateSlider" min="0" max="20" step="0.1" value="${rate}">
+            </div>
+          </div>
+          <div class="field">
+            <label>Term</label>
+            <div class="field-main">
+              <div class="field-main-top">
+                <input type="number" id="fvYearsInput" value="${years}" step="0.5" min="0.5" />
+                <span class="unit">years</span>
+              </div>
+              <input type="range" id="fvYearsSlider" min="1" max="40" step="0.5" value="${years}">
+            </div>
+          </div>
+          <div class="field">
+            <label>Periodic contrib.</label>
+            <div class="field-main">
+              <div class="field-main-top">
+                <input type="number" id="fvContribInput" value="${contrib}" step="50" min="0" />
+                <span class="unit">per month</span>
+              </div>
+              <input type="range" id="fvContribSlider" min="0" max="5000" step="50" value="${contrib}">
+            </div>
+          </div>
+        `;
+      } else if (mode === "npv") {
+        panelModeLabelEl.textContent = "NPV / IRR Focus";
+        panelSummaryEl.textContent = "Edit cashflows and rate on the right panel.";
+        fieldGridEl.innerHTML = `
+          <div class="field">
+            <label>Hint</label>
+            <div class="field-main">
+              <div class="field-main-top">
+                <span style="font-size:0.78rem; color:var(--text-muted);">
+                  Use the HP-style keys PV / NPV / IRR as quick mental anchors.
+                  Actual computation is driven by the cashflow console on the right.
+                </span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      attachFieldListeners();
+      recalcAndRender();
+    }
+
+    function attachFieldListeners() {
+      if (state.mode === "loan") {
+        const pInput = document.getElementById("loanPrincipalInput");
+        const pSlider = document.getElementById("loanPrincipalSlider");
+        const rInput = document.getElementById("loanRateInput");
+        const rSlider = document.getElementById("loanRateSlider");
+        const yInput = document.getElementById("loanYearsInput");
+        const ySlider = document.getElementById("loanYearsSlider");
+
+        function syncP(fromSlider) {
+          const val = fromSlider ? Number(pSlider.value) : Number(pInput.value);
+          state.loan.principal = val;
+          pInput.value = val;
+          pSlider.value = val;
+          recalcAndRender();
+        }
+        function syncR(fromSlider) {
+          const val = fromSlider ? Number(rSlider.value) : Number(rInput.value);
+          state.loan.rate = val;
+          rInput.value = val;
+          rSlider.value = val;
+          recalcAndRender();
+        }
+        function syncY(fromSlider) {
+          const val = fromSlider ? Number(ySlider.value) : Number(yInput.value);
+          state.loan.years = val;
+          yInput.value = val;
+          ySlider.value = val;
+          recalcAndRender();
+        }
+
+        pInput.addEventListener("input", () => syncP(false));
+        pSlider.addEventListener("input", () => syncP(true));
+        rInput.addEventListener("input", () => syncR(false));
+        rSlider.addEventListener("input", () => syncR(true));
+        yInput.addEventListener("input", () => syncY(false));
+        ySlider.addEventListener("input", () => syncY(true));
+      } else if (state.mode === "fv") {
+        const pvInput = document.getElementById("fvPresentInput");
+        const pvSlider = document.getElementById("fvPresentSlider");
+        const rInput = document.getElementById("fvRateInput");
+        const rSlider = document.getElementById("fvRateSlider");
+        const yInput = document.getElementById("fvYearsInput");
+        const ySlider = document.getElementById("fvYearsSlider");
+        const cInput = document.getElementById("fvContribInput");
+        const cSlider = document.getElementById("fvContribSlider");
+
+        function syncPV(fromSlider) {
+          const val = fromSlider ? Number(pvSlider.value) : Number(pvInput.value);
+          state.fv.present = val;
+          pvInput.value = val;
+          pvSlider.value = val;
+          recalcAndRender();
+        }
+        function syncR(fromSlider) {
+          const val = fromSlider ? Number(rSlider.value) : Number(rInput.value);
+          state.fv.rate = val;
+          rInput.value = val;
+          rSlider.value = val;
+          recalcAndRender();
+        }
+        function syncY(fromSlider) {
+          const val = fromSlider ? Number(ySlider.value) : Number(yInput.value);
+          state.fv.years = val;
+          yInput.value = val;
+          ySlider.value = val;
+          recalcAndRender();
+        }
+        function syncC(fromSlider) {
+          const val = fromSlider ? Number(cSlider.value) : Number(cInput.value);
+          state.fv.contrib = val;
+          cInput.value = val;
+          cSlider.value = val;
+          recalcAndRender();
+        }
+
+        pvInput.addEventListener("input", () => syncPV(false));
+        pvSlider.addEventListener("input", () => syncPV(true));
+        rInput.addEventListener("input", () => syncR(false));
+        rSlider.addEventListener("input", () => syncR(true));
+        yInput.addEventListener("input", () => syncY(false));
+        ySlider.addEventListener("input", () => syncY(true));
+        cInput.addEventListener("input", () => syncC(false));
+        cSlider.addEventListener("input", () => syncC(true));
+      }
+    }
+
+    function recalcAndRender() {
+      if (!mainChart) return;
+
+      const mode = state.mode;
+
+      if (mode === "loan") {
+        const { principal, rate, years } = state.loan;
+        const rMonthly = rate / 100 / 12;
+        const n = Math.round(years * 12);
+        const payment = calcPMT(rMonthly, n, principal, 0);
+
+        screenValueEl.textContent = payment.toLocaleString("en-US", {
+          style: "currency",
+          currency: "USD"
+        });
+        screenSubLeftEl.textContent = "Mode: Loan Payment (end of month)";
+        screenSubRightEl.textContent = `PV ${principal.toLocaleString("en-US", { style: "currency", currency: "USD" })} · r ${rate.toFixed(2)}% · n ${n}`;
+
+        const schedule = buildLoanSchedule(principal, rate, years, payment);
+        mainChart.data.labels = schedule.labels;
+        mainChart.data.datasets[0].data = schedule.balances;
+        mainChart.data.datasets[1].data = schedule.cumInterests;
+        chartHighlightEl.textContent = "Amortization: balance and cumulative interest";
+        mainChart.update();
+      } else if (mode === "fv") {
+        const { present, rate, years, contrib } = state.fv;
+        const rMonthly = rate / 100 / 12;
+        const n = Math.round(years * 12);
+        const fv = calcFV(rMonthly, n, present, contrib);
+
+        screenValueEl.textContent = fv.toLocaleString("en-US", {
+          style: "currency",
+          currency: "USD"
+        });
+        screenSubLeftEl.textContent = "Mode: Future Value with monthly contrib.";
+        screenSubRightEl.textContent = `PV ${present.toLocaleString("en-US", { style: "currency", currency: "USD" })} · r ${rate.toFixed(2)}% · n ${n}`;
+
+        const labels = [];
+        const balances = [];
+        const contribs = [];
+        let current = present;
+        let totalContrib = 0;
+        for (let i = 1; i <= n; i++) {
+          current = current * (1 + rMonthly) + contrib;
+          totalContrib += contrib;
+          if (i % 12 === 0 || i === n) {
+            const year = i / 12;
+            labels.push("Year " + year.toFixed(0));
+            balances.push(current);
+            contribs.push(totalContrib);
+          }
+        }
+        mainChart.data.labels = labels;
+        mainChart.data.datasets[0].label = "Projected balance";
+        mainChart.data.datasets[0].data = balances;
+        mainChart.data.datasets[1].label = "Total contributions";
+        mainChart.data.datasets[1].data = contribs;
+        chartHighlightEl.textContent = "Future value growth vs contributed capital";
+        mainChart.update();
+      } else if (mode === "npv") {
+        screenSubLeftEl.textContent = "Mode: NPV / IRR";
+        screenSubRightEl.textContent = "Edit cashflows and rate in the console";
+        chartHighlightEl.textContent = "Use loan / FV modes for curve visuals";
+        mainChart.data.labels = [];
+        mainChart.data.datasets[0].data = [];
+        mainChart.data.datasets[1].data = [];
+        mainChart.update();
+      }
+    }
+
+    // NPV UI
+    function initNPVConsole() {
+      const cashflowInput = document.getElementById("cashflowInput");
+      const npvRateInput = document.getElementById("npvRateInput");
+      const npvResults = document.getElementById("npvResults");
+      const npvButton = document.getElementById("npvButton");
+
+      function updateNPV() {
+        const cashflows = parseCashflows(cashflowInput.value);
+        if (cashflows.length === 0) {
+          npvResults.innerHTML = 'NPV: <strong>n/a</strong> · IRR: <strong>n/a</strong>';
+          return;
+        }
+        const rate = Number(npvRateInput.value) || 0;
+        const npv = calcNPV(rate, cashflows);
+        const irr = calcIRR(cashflows);
+
+        const npvStr = npv.toLocaleString("en-US", {
+          style: "currency",
+          currency: "USD",
+          maximumFractionDigits: 2
+        });
+        const irrStr = Number.isNaN(irr)
+          ? "n/a"
+          : (irr * 100).toFixed(2) + "% per period";
+
+        npvResults.innerHTML = `NPV: <strong>${npvStr}</strong> · IRR: <strong>${irrStr}</strong>`;
+      }
+
+      npvButton.addEventListener("click", updateNPV);
+      // Light auto update when editing
+      cashflowInput.addEventListener("blur", updateNPV);
+      npvRateInput.addEventListener("blur", updateNPV);
+      updateNPV();
+    }
+
+    // Mode switching
+    function setMode(newMode) {
+      state.mode = newMode;
+      modeTabs.forEach(tab => {
+        tab.classList.toggle("active", tab.dataset.mode === newMode);
+      });
+      renderFields();
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      initChart();
+      initNPVConsole();
+      renderFields();
+
+      modeTabs.forEach(tab => {
+        tab.addEventListener("click", () => {
+          const mode = tab.dataset.mode;
+          setMode(mode);
+        });
+      });
+
+      keypadModeKeys.forEach(key => {
+        key.addEventListener("click", () => {
+          const mode = key.dataset.modeJump;
+          setMode(mode);
+        });
+      });
+    });
+  </script>
+</body>
+</html>
